@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Учёт библиотеки — аналитика</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 24px; max-width: 900px; }
+    h1 { font-size: 20px; }
+    .row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    input, button { padding: 8px; font-size: 14px; }
+    canvas { max-width: 100%; }
+    table { border-collapse: collapse; margin-top: 16px; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 6px 8px; font-size: 13px; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>Учёт библиотеки — аналитическая панель</h1>
+
+  <div class="row">
+    <input id="login" placeholder="логин" value="analyst">
+    <input id="password" type="password" placeholder="пароль" value="analyst123">
+    <button onclick="auth()">Войти</button>
+    <button onclick="loadSummary()">Обновить аналитику</button>
+  </div>
+
+  <canvas id="typesChart" height="120"></canvas>
+
+  <h3>Популярные книги</h3>
+  <table id="books">
+    <thead><tr><th>Книга</th><th>Выдачи</th><th>Возвраты</th><th>Продления</th><th>Просрочки</th></tr></thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    const api = "";
+    let token = "";
+    let chart = null;
+    const TYPE_NAMES = { 0: "Выдача", 1: "Возврат", 2: "Продление", 3: "Просрочка" };
+
+    async function auth() {
+      const res = await fetch(api + "/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userName: document.getElementById("login").value,
+          password: document.getElementById("password").value
+        })
+      });
+      if (!res.ok) { alert("Ошибка входа"); return; }
+      token = (await res.json()).token;
+      await loadSummary();
+    }
+
+    async function loadSummary() {
+      if (!token) { alert("Сначала войдите"); return; }
+      const res = await fetch(api + "/api/analytics/summary", {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      if (!res.ok) { alert("Нет доступа к аналитике"); return; }
+      const summary = await res.json();
+      drawTypes(summary.topEventTypes);
+      drawBooks(summary.popularBooks);
+    }
+
+    function drawTypes(types) {
+      const labels = types.map(t => TYPE_NAMES[t.type] ?? t.type);
+      const data = types.map(t => t.count);
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById("typesChart"), {
+        type: "bar",
+        data: { labels, datasets: [{ label: "Количество событий", data }] }
+      });
+    }
+
+    function drawBooks(books) {
+      const tbody = document.querySelector("#books tbody");
+      tbody.innerHTML = "";
+      books.forEach(b => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${b.bookTitle}</td><td>${b.issued}</td><td>${b.returned}</td><td>${b.extended}</td><td>${b.overdue}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+  </script>
+</body>
+</html>

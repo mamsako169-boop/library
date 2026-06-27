@@ -1,0 +1,41 @@
+@host = http://localhost:5080
+
+### 1. Вход администратора
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "admin", "password": "admin123" }
+
+### Вставьте токен из ответа
+@token = PASTE_JWT_HERE
+
+### 2. Генерация 500 тестовых событий книговыдачи (Admin)
+POST {{host}}/api/generate/events?count=500
+Authorization: Bearer {{token}}
+
+### 3. Создание события (Operator/Admin): 0=выдача,1=возврат,2=продление,3=просрочка
+POST {{host}}/api/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "userId": 3, "bookTitle": "Чистый код", "eventType": 0, "source": "desk" }
+
+### 4. Список с фильтром по книге (новое поле адаптации)
+GET {{host}}/api/events?book=Чистый код&page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### 5. Только просрочки (type=3)
+GET {{host}}/api/events?type=3
+Authorization: Bearer {{token}}
+
+### 6. Аналитика (Analyst/Admin)
+GET {{host}}/api/analytics/summary
+Authorization: Bearer {{token}}
+
+### 7. Выгрузка CSV-отчёта (Analyst/Admin)
+GET {{host}}/api/reports/events.csv
+Authorization: Bearer {{token}}
+
+### 8. Удаление события (Admin)
+DELETE {{host}}/api/events/1
+Authorization: Bearer {{token}}
